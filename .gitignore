@@ -1,0 +1,16 @@
+node_modules/
+.next/
+out/
+dist/
+build/
+coverage/
+storybook-static/
+.turbo/
+.env*
+.firebase/
+*serviceAccount*.json
+*.log
+playwright-report/
+test-results/
+.DS_Store
+design-assets/

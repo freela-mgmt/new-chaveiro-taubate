@@ -1,0 +1,3 @@
+User-agent: *
+Disallow:
+Sitemap: https://freela-mgmt.github.io/new-chaveiro-taubate/sitemap.xml

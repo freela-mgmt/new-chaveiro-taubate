@@ -1,0 +1,1 @@
+{"name":"new-chaveiro-taubate","private":true,"packageManager":"pnpm@10.28.0","scripts":{"build":"turbo run build"},"devDependencies":{"turbo":"^2.5.0"}}
