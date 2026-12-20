@@ -1,29 +1,36 @@
 'use client'
-import {useEffect,useState} from 'react'
+import {useState,useEffect,useRef} from 'react'
+import dynamic from 'next/dynamic'
+import {gsap} from 'gsap'
+import {ScrollTrigger} from 'gsap/ScrollTrigger'
+import {Request,useMotion,path,tel} from './contact'
 import i from './info.json'
-const path='/'+i.slug+'/',phone='tel:+'+i.number,wa='https://wa.me/'+i.number+'?text='
-function Logo(){return <a className="logo" href="#inicio"><svg width="37" height="42" aria-hidden viewBox="0 0 40 44"><circle cx="13" cy="14" r="10" fill="none" stroke="currentColor" strokeWidth="5"/><path d="M20 22L37 39m-9-9 6-6m-2 11 6-6" stroke="currentColor" strokeWidth="5"/></svg><span>{i.brand}<small>{i.subtitle}</small></span></a>}
+const Lock=dynamic(()=>import('./lock'),{ssr:false})
+const chapters=[['A fechadura','Porta trancada? Informe se a chave está com você ou ficou do outro lado.'],['O cilindro','A chave entra, mas não gira? Conte o que aconteceu sem forçar o movimento.'],['A chave','Se perdeu a chave ou precisa de uma cópia, pergunte sobre o atendimento para o seu modelo.'],['Abertura','Ligue para combinar o atendimento. A disponibilidade depende da confirmação do chaveiro.']]
 export default function Home(){
- const [play,set]=useState(false),[topic,choose]=useState(0),[district,locate]=useState(''),[note,write]=useState('')
- useEffect(()=>{const m=matchMedia('(prefers-reduced-motion: reduce)'),sync=()=>set(!m.matches);sync();m.addEventListener('change',sync);return()=>m.removeEventListener('change',sync)},[])
- useEffect(()=>{const vs=document.querySelectorAll('video');vs.forEach(v=>play?v.play().catch(()=>set(false)):v.pause())
- const item=document.querySelector('.portrait'),move=()=>{item.style.transform=play?'translateY('+Math.max(-30,Math.min(30,(innerHeight/2-item.parentNode.getBoundingClientRect().top)*.065))+'px)':'none'}
- move();if(play)addEventListener('scroll',move,{passive:true});return()=>removeEventListener('scroll',move)},[play])
- const message='Olá, '+i.brand+'! Gostaria de consultar atendimento. Assunto: '+i.topics[topic]+'.'+(district.trim()?' Bairro: '+district.trim()+'.':'')+(note.trim()?' '+note.trim():'')
- return <main className={play?'on':'off'}>
- <header><Logo/><nav><a href="#assuntos">Serviços</a><a href="#regiao">Localização</a><a href="#duvidas">Dúvidas</a></nav><a className="phone" href={phone}>Ligar agora ↗</a></header>
- <button className="pause" onClick={()=>set(!play)}><span aria-hidden>{play?'Ⅱ':'▶'}</span> {play?'Pausar':'Retomar'} movimento</button>
- <section id="inicio"><div className="scene"><video muted loop playsInline preload="metadata" poster={path+'cover.webp'} src={path+'scene.mp4'} aria-hidden/></div>
- <h1>{i.headline}</h1><div className="pitch"><p>{i.lead}</p><a href={phone} className="cta">Ligar para o chaveiro <span>↗</span></a></div>
- <div className="place">Centro · Taubaté, SP</div></section>
- <section id="assuntos"><small>Atendimento em Taubaté</small><h2>Qual é a situação?</h2>
- <div className="requests">{i.topics.map((t,k)=><a key={t} className="row" href="#pedido" onClick={()=>choose(k)}>{t}<span>↘</span></a>)}</div><p>Selecione uma opção e consulte a disponibilidade do serviço.</p></section>
- <section id="atendimento"><div className="still"><img className="portrait" alt="" src={path+'detail.webp'}/></div><article><small>Antes de ligar</small><h2>{i.story}</h2><p>{i.paragraph}</p><a href={phone}>Ligar para {i.phone} ↗</a></article><video src={path+'story.mp4'} muted loop playsInline poster={path+'cover.webp'} aria-hidden/></section>
- <section id="pedido" className="split"><div><small>Orçamento</small><h2>Vamos conversar?</h2><p>Prepare o pedido aqui e revise a mensagem no WhatsApp antes de enviar.</p></div>
- <div><label>Assunto<select value={topic} onChange={e=>choose(Number(e.target.value))}>{i.topics.map((t,k)=><option key={t} value={k}>{t}</option>)}</select></label>
- <label>Bairro<input value={district} onChange={e=>locate(e.target.value)} maxLength="70" placeholder="Seu bairro"/></label>
- <label>{i.detail}<textarea value={note} onChange={e=>write(e.target.value)} maxLength="480" placeholder={i.tip[topic]} /></label>
- <a className="cta" target="_blank" rel="noreferrer" href={wa+encodeURIComponent(message)}>Abrir WhatsApp <span>↗</span></a></div></section>
- <section id="regiao"><small>Onde encontrar</small><h2>Centro de Taubaté</h2><address>{i.address}</address><a href={i.maps} target="_blank" rel="noreferrer">Abrir localização ↗</a></section>
- <section id="duvidas" className="split"><h2>Dúvidas</h2><div>{[['Como saber o valor?','Descreva o pedido e pergunte quais custos estão incluídos na proposta antes de confirmar.'],['Estou com a porta trancada. O que informar?','Explique se a chave está perdida, quebrada ou presa e informe seu bairro. Confirme o tempo de chegada por telefone.'],['Como confirmar o horário?','Ligue para '+i.phone+' ou aguarde a confirmação pelo WhatsApp. O envio da mensagem não reserva horário.']].map(([q,a])=><details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div></section>
- <section id="contato"><small>Fale com a New Chaveiro</small><h2>{i.phone}</h2><div><a className="cta" href={phone}>Ligar agora ↗</a><a href={wa+encodeURIComponent('Olá, gostaria de consultar disponibilidade em Taubaté.')}>WhatsApp ↗</a></div><p>Prévia independente · Imagens ilustrativas</p></section></main>}
+ const [motion,control]=useMotion(),[p,set]=useState(0),[topic,pick]=useState(0),[gl,enable]=useState(false)
+ const loader=useRef(null),counter=useRef(null),ran=useRef(false)
+ useEffect(()=>{enable(!!document.createElement('canvas').getContext('webgl2'))},[])
+ useEffect(()=>{
+ if(motion==='loading')return
+ if(motion!=='play'||ran.current){loader.current.style.display='none';return}
+ ran.current=true
+ const tl=gsap.timeline().to(counter.current,{innerText:100,snap:{innerText:1},duration:1,ease:'power2.inOut'}).fromTo('.meter',{scaleX:0},{scaleX:1,duration:1},0).to(loader.current,{yPercent:-100,duration:.52,ease:'power3.inOut'}).from('h1',{clipPath:'inset(100% 0 0)',duration:.55},1.18).set(loader.current,{display:'none'})
+ return()=>{tl.kill();gsap.set('h1',{clearProps:'clipPath'})}
+ },[motion])
+ useEffect(()=>{if(motion!=='play'||!gl)return;gsap.registerPlugin(ScrollTrigger)
+ const st=ScrollTrigger.create({trigger:'#atendimento',start:'top top',end:'bottom bottom',onUpdate:t=>set(t.progress)})
+ return()=>st.kill()},[motion,gl])
+ const index=p<.23?0:p<.47?1:p<.82?2:3
+ return <main className={motion} data-gl={gl}>{control}
+ <header><a className="mark" href="#inicio">NEW<span>CHAVEIRO</span></a><a className="phone" href={tel}>Ligar agora ↗</a></header>
+ <section id="inicio"><video muted loop playsInline src={path+'scene.mp4'} poster={path+'cover.webp'}/><div><small>Centro • Taubaté, SP</small><h1>Precisa de um chaveiro?</h1><a href={tel}>{i.phone} ↗</a></div><a className="scroll" href="#atendimento">Explore a fechadura ↓</a><aside ref={loader} aria-hidden><div><b ref={counter}>0</b>%</div><i className="meter"/></aside></section>
+ <section id="atendimento" className={gl&&motion!=='reduced'?'long':''}><div className="stage" data-progress={p.toFixed(3)}>
+ <div className="model">{gl&&motion!=='reduced'?<Lock p={p}/>:<img src={path+'detail.webp'} alt="Chave em uma porta"/>}</div>
+ <article><small>0{index+1} / 04 &nbsp; • &nbsp; New Chaveiro</small><h2>{chapters[index][0]}</h2><p>{chapters[index][1]}</p><a href="#assuntos">Escolher assunto ↓</a></article>
+ <div className="rail"><i style={{transform:'scaleY('+p+')'}}/></div></div></section>
+ <section id="assuntos"><small>Atendimento</small><h2>Qual é a situação?</h2><div>{i.topics.map((t,j)=><a className="row" key={t} href="#pedido" onClick={()=>pick(j)}><span>0{j+1}</span>{t} <b>↘</b></a>)}</div></section>
+ <section id="pedido"><div><h2>Fale com o chaveiro.</h2><p>Descreva a situação e confirme se há atendimento para o seu bairro. Evite enviar fotos dos dentes da chave.</p><a href={tel}>{i.phone} ↗</a></div><Request choice={topic} select={pick}/></section>
+ <section id="duvidas"><h2>Antes de ligar</h2><details><summary>Como confirmar o valor?</summary><p>Informe o tipo de chave ou porta. Pergunte se há custo de deslocamento e se o orçamento inclui peças.</p></details><details><summary>Preciso de atendimento agora. Como faço?</summary><p>Ligue e confirme a disponibilidade e o tempo estimado para seu endereço.</p></details></section>
+ <section id="regiao"><video playsInline muted loop src={path+'story.mp4'} poster={path+'detail.webp'}/><div><small>Taubaté • SP</small><h2>Centro</h2><p>{i.address}</p><a href={i.maps}>Ver no Maps ↗</a></div></section>
+ <section id="contato"><a href={tel}>{i.phone} ↗</a><a href="#pedido">WhatsApp ↑</a><small>New Chaveiro · Prévia independente · Imagens e modelo ilustrativos</small></section></main>}
